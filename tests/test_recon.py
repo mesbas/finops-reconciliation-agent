@@ -1,8 +1,9 @@
+import pandas as pd
 import pytest
 
 from recon import ReconciliationAgent
 from recon.agent import _is_transposition
-from recon.data import PERIOD, sample_period
+from recon.data import PERIOD, ReconData, sample_period
 
 
 @pytest.fixture(scope="module")
@@ -63,3 +64,27 @@ def test_journal_entries_are_only_proposed(report):
 @pytest.mark.parametrize("a,b,expected", [(4250, 4520, True), (1234.56, 1243.56, True), (100, 200, False), (4250, 4250, False)])
 def test_is_transposition(a, b, expected):
     assert _is_transposition(a, b) is expected
+
+
+
+def test_fx_matching_uses_absolute_tolerance_for_negative_entries():
+    data = sample_period()
+    data.bank = pd.DataFrame(
+        [("B-CREDIT", "2026-10-10", -108.50, "EUR refund", "REFUND-1")],
+        columns=["line_id", "date", "amount", "description", "reference"],
+    )
+    data.ledger = pd.DataFrame(
+        [("L-CREDIT", "2026-10-09", -100.00, "EUR", "EUR refund", "REFUND-1")],
+        columns=["entry_id", "date", "amount", "currency", "description", "reference"],
+    )
+    data.charges = data.charges.iloc[0:0].copy()
+    data.payouts = data.payouts.iloc[0:0].copy()
+    data.bank["date"] = pd.to_datetime(data.bank["date"])
+    data.ledger["date"] = pd.to_datetime(data.ledger["date"])
+
+    report = ReconciliationAgent().run(data, ("2026-10-01", "2026-10-31"))
+
+    assert len(report.matches) == 1
+    assert report.matches[0].method == "fx difference"
+    assert report.matches[0].difference == pytest.approx(-0.50)
+    assert report.unexplained == 0.0
