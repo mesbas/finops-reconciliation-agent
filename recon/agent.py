@@ -185,7 +185,7 @@ class ReconciliationAgent:
                 continue
             for bid in sorted(open_bank):
                 b = B.loc[bid]
-                if (b.reference == e.reference or not b.reference) and abs(b.amount - e.amount_usd) <= self.fx_tol * e.amount_usd and abs(b.date - e.date) <= self.date_tol:
+                if (b.reference == e.reference or not b.reference) and abs(b.amount - e.amount_usd) <= self.fx_tol * abs(e.amount_usd) and abs(b.date - e.date) <= self.date_tol:
                     implied = b.amount / e.amount
                     diff = round(b.amount - e.amount_usd, 2)
                     r.matches.append(
